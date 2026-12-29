@@ -83,6 +83,20 @@ export interface MediaTrack {
   sourceApp: string;
   accentColor: string;
   durationSec: number;
+  artwork?: string;
+  packageName?: string;
+}
+
+export interface NowPlayingState {
+  hasPermission: boolean;
+  hasActiveSession: boolean;
+  title: string | null;
+  artist: string | null;
+  album: string | null;
+  sourceApp: string | null;
+  packageName: string | null;
+  isPlaying: boolean;
+  artwork: string | null;
 }
 
 export interface VolumeState {

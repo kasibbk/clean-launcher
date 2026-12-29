@@ -23,6 +23,7 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
+import com.facebook.react.modules.core.DeviceEventManagerModule
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -46,9 +47,20 @@ class TvLauncherModule(reactContext: ReactApplicationContext) :
   override fun getName(): String = "TvLauncher"
 
   override fun invalidate() {
+    MediaSessionTracker.stop()
     reactApplicationContext.removeActivityEventListener(this)
     executor.shutdownNow()
     super.invalidate()
+  }
+
+  @ReactMethod
+  fun addListener(eventName: String) {
+    // Required for NativeEventEmitter compatibility
+  }
+
+  @ReactMethod
+  fun removeListeners(count: Int) {
+    // Required for NativeEventEmitter compatibility
   }
 
   override fun onNewIntent(intent: Intent) {
@@ -351,8 +363,68 @@ class TvLauncherModule(reactContext: ReactApplicationContext) :
   }
 
   @ReactMethod
+  fun hasMediaListenerAccess(promise: Promise) {
+    try {
+      promise.resolve(MediaSessionTracker.hasNotificationAccess(reactApplicationContext))
+    } catch (e: Exception) {
+      promise.reject("MEDIA_ACCESS_ERROR", e.localizedMessage ?: "Failed to check access", e)
+    }
+  }
+
+  @ReactMethod
+  fun openNotificationListenerSettings(promise: Promise) {
+    val intents = listOf(
+      Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
+      Intent(Settings.ACTION_SETTINGS)
+    )
+    for (intent in intents) {
+      try {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        reactApplicationContext.startActivity(intent)
+        promise.resolve(true)
+        return
+      } catch (_: Exception) {
+        // Try next fallback
+      }
+    }
+    promise.resolve(false)
+  }
+
+  @ReactMethod
+  fun getNowPlaying(promise: Promise) {
+    try {
+      promise.resolve(MediaSessionTracker.getCurrentSnapshot(reactApplicationContext).toWritableMap())
+    } catch (e: Exception) {
+      promise.reject("NOW_PLAYING_ERROR", e.localizedMessage ?: "Failed to read media", e)
+    }
+  }
+
+  @ReactMethod
+  fun startMediaSessionTracking() {
+    MediaSessionTracker.start(reactApplicationContext) { snapshot ->
+      try {
+        reactApplicationContext
+          .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+          .emit("mediaSessionChanged", snapshot.toWritableMap())
+      } catch (_: Exception) {
+        // Ignore if JS bridge is tearing down
+      }
+    }
+  }
+
+  @ReactMethod
+  fun stopMediaSessionTracking() {
+    MediaSessionTracker.stop()
+  }
+
+  @ReactMethod
   fun sendMediaKey(action: String, promise: Promise) {
     try {
+      if (MediaSessionTracker.controlMedia(reactApplicationContext, action)) {
+        promise.resolve(true)
+        return
+      }
+
       val keyCode = when (action.uppercase()) {
         "PLAY_PAUSE" -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
         "NEXT" -> KeyEvent.KEYCODE_MEDIA_NEXT

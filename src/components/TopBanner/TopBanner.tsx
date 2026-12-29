@@ -33,10 +33,12 @@ interface TopBannerProps {
   calendarLoading: boolean;
   onOpenCalendarModal: (selectedDate?: Date) => void;
   onOpenCalendarSettings: () => void;
-  track: MediaTrack;
+  track: MediaTrack | null;
   isPlaying: boolean;
   isMuted: boolean;
   isNativeMedia: boolean;
+  hasMediaAccess: boolean;
+  onOpenMediaAccessSettings: () => void;
   onPlayPause: () => void;
   onPrevious: () => void;
   onNext: () => void;
@@ -67,6 +69,8 @@ export function TopBanner({
   isPlaying,
   isMuted,
   isNativeMedia,
+  hasMediaAccess,
+  onOpenMediaAccessSettings,
   onPlayPause,
   onPrevious,
   onNext,
@@ -139,6 +143,8 @@ export function TopBanner({
             isPlaying={isPlaying}
             isMuted={isMuted}
             isNativeMode={isNativeMedia}
+            hasMediaAccess={hasMediaAccess}
+            onOpenMediaAccessSettings={onOpenMediaAccessSettings}
             onPlayPause={onPlayPause}
             onPrevious={onPrevious}
             onNext={onNext}

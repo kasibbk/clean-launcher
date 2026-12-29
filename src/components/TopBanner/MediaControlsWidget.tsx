@@ -1,15 +1,17 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, RADIUS } from '../../theme/tokens';
 import { MediaTrack } from '../../types/launcher';
 import { FocusableCard } from '../FocusableCard';
 
 interface MediaControlsWidgetProps {
-  track: MediaTrack;
+  track: MediaTrack | null;
   isPlaying: boolean;
   isMuted: boolean;
   isNativeMode: boolean;
+  hasMediaAccess: boolean;
+  onOpenMediaAccessSettings: () => void;
   onPlayPause: () => void;
   onPrevious: () => void;
   onNext: () => void;
@@ -21,35 +23,77 @@ export function MediaControlsWidget({
   isPlaying,
   isMuted,
   isNativeMode,
+  hasMediaAccess,
+  onOpenMediaAccessSettings,
   onPlayPause,
   onPrevious,
   onNext,
   onToggleMute,
 }: MediaControlsWidgetProps) {
+  const needsPermission = isNativeMode && !hasMediaAccess;
+  const accent = track?.accentColor ?? COLORS.accentBlue;
+
+  const infoContent = (
+    <View style={styles.nowPlayingRow}>
+      <View
+        style={[
+          styles.artBadge,
+          { backgroundColor: `${accent}26`, borderColor: `${accent}55` },
+        ]}
+      >
+        {track?.artwork ? (
+          <Image source={{ uri: track.artwork }} style={styles.artImage} resizeMode="cover" />
+        ) : (
+          <Ionicons
+            name={
+              needsPermission
+                ? 'lock-open-outline'
+                : !track
+                ? 'musical-notes-outline'
+                : isPlaying
+                ? 'musical-notes'
+                : 'pause'
+            }
+            size={13}
+            color={needsPermission ? COLORS.accentGold : accent}
+          />
+        )}
+      </View>
+      <View style={styles.trackMeta}>
+        <Text style={styles.trackTitle} numberOfLines={1}>
+          {needsPermission
+            ? 'Enable Live Track Info'
+            : track
+            ? track.title
+            : 'Nothing Playing'}
+        </Text>
+        <Text style={styles.trackSub} numberOfLines={1}>
+          {needsPermission
+            ? 'Press to allow Notification Access'
+            : track
+            ? `${track.artist} · ${track.sourceApp}`
+            : 'Start Spotify, YouTube Music, or media'}
+        </Text>
+      </View>
+    </View>
+  );
+
   return (
     <View style={styles.container}>
-      <View style={styles.nowPlayingRow}>
-        <View
-          style={[
-            styles.artBadge,
-            { backgroundColor: `${track.accentColor}26`, borderColor: `${track.accentColor}55` },
-          ]}
+      {needsPermission ? (
+        <FocusableCard
+          onPress={onOpenMediaAccessSettings}
+          focusScale={1.02}
+          style={styles.permissionBtn}
+          focusedStyle={styles.iconBtnFocused}
+          accessibilityLabel="Allow Notification Access to display live track details"
+          testID="media-enable-access"
         >
-          <Ionicons
-            name={isPlaying ? 'musical-notes' : 'pause'}
-            size={13}
-            color={track.accentColor}
-          />
-        </View>
-        <View style={styles.trackMeta}>
-          <Text style={styles.trackTitle} numberOfLines={1}>
-            {track.title}
-          </Text>
-          <Text style={styles.trackSub} numberOfLines={1}>
-            {track.artist} · {isNativeMode ? 'TV Media' : track.sourceApp}
-          </Text>
-        </View>
-      </View>
+          {infoContent}
+        </FocusableCard>
+      ) : (
+        infoContent
+      )}
 
       <View style={styles.controlsRow}>
         <View style={styles.transport}>
@@ -124,6 +168,14 @@ const styles = StyleSheet.create({
     gap: 6,
     overflow: 'hidden',
   },
+  permissionBtn: {
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(251, 191, 36, 0.28)',
+    backgroundColor: 'rgba(251, 191, 36, 0.08)',
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+  },
   nowPlayingRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -136,7 +188,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 8,
+    overflow: 'hidden',
     flexShrink: 0,
+  },
+  artImage: {
+    width: '100%',
+    height: '100%',
   },
   trackMeta: {
     flex: 1,

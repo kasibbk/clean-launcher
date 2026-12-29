@@ -208,6 +208,8 @@ export function LauncherScreen() {
             isPlaying={media.isPlaying}
             isMuted={media.isMuted}
             isNativeMedia={media.isNativeMode}
+            hasMediaAccess={media.hasMediaAccess}
+            onOpenMediaAccessSettings={media.openMediaAccessSettings}
             onPlayPause={media.playPause}
             onPrevious={media.previous}
             onNext={media.next}
@@ -267,6 +269,7 @@ export function LauncherScreen() {
         settings={settings}
         isNative={apps.isNative}
         isDefaultHome={isDefaultHome}
+        hasMediaAccess={media.hasMediaAccess}
         onClose={() => setSettingsOpen(false)}
         onUpdateSettings={updateSettings}
         onRefreshApps={() => {
@@ -274,6 +277,7 @@ export function LauncherScreen() {
           showToast('Refreshing apps...');
         }}
         onOpenSystemSettings={openSystemSettings}
+        onOpenMediaAccessSettings={media.openMediaAccessSettings}
         onRequestDefaultLauncher={handleRequestDefaultLauncher}
         onPickBackgroundImage={handlePickBackgroundImage}
       />

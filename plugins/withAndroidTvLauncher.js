@@ -100,6 +100,32 @@ const withTvManifest = (config) =>
     ensureIntentCategory(mainIntentFilter, 'android.intent.category.DEFAULT');
     ensureIntentCategory(mainIntentFilter, 'android.intent.category.LEANBACK_LAUNCHER');
 
+    mainApp.service = ensureArray(mainApp.service);
+    const serviceExists = mainApp.service.some(
+      (svc) => svc.$ && svc.$['android:name'] === '.MediaNotificationListenerService'
+    );
+    if (!serviceExists) {
+      mainApp.service.push({
+        $: {
+          'android:name': '.MediaNotificationListenerService',
+          'android:label': 'Clean Launcher Media Listener',
+          'android:permission': 'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE',
+          'android:exported': 'true',
+        },
+        'intent-filter': [
+          {
+            action: [
+              {
+                $: {
+                  'android:name': 'android.service.notification.NotificationListenerService',
+                },
+              },
+            ],
+          },
+        ],
+      });
+    }
+
     return modConfig;
   });
 
@@ -123,7 +149,12 @@ const withTvNativeFiles = (config) =>
 
       fs.mkdirSync(targetDir, { recursive: true });
 
-      const files = ['TvLauncherModule.kt', 'TvLauncherPackage.kt'];
+      const files = [
+        'TvLauncherModule.kt',
+        'TvLauncherPackage.kt',
+        'MediaNotificationListenerService.kt',
+        'MediaSessionTracker.kt',
+      ];
       for (const fileName of files) {
         const src = path.join(projectRoot, 'native', 'android', fileName);
         if (!fs.existsSync(src)) {

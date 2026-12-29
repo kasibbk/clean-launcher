@@ -21,10 +21,12 @@ interface SettingsModalProps {
   settings: LauncherSettings;
   isNative: boolean;
   isDefaultHome: boolean;
+  hasMediaAccess: boolean;
   onClose: () => void;
   onUpdateSettings: (patch: Partial<LauncherSettings>) => void;
   onRefreshApps: () => void;
   onOpenSystemSettings: () => void;
+  onOpenMediaAccessSettings: () => void;
   onRequestDefaultLauncher: () => void;
   onPickBackgroundImage: () => void;
 }
@@ -34,10 +36,12 @@ export function SettingsModal({
   settings,
   isNative,
   isDefaultHome,
+  hasMediaAccess,
   onClose,
   onUpdateSettings,
   onRefreshApps,
   onOpenSystemSettings,
+  onOpenMediaAccessSettings,
   onRequestDefaultLauncher,
   onPickBackgroundImage,
 }: SettingsModalProps) {
@@ -350,6 +354,30 @@ export function SettingsModal({
                 <Ionicons name="refresh" size={18} color={COLORS.accentBlue} />
                 <Text style={styles.systemBtnText}>Refresh Installed Apps</Text>
               </FocusableCard>
+
+              {isNative ? (
+                <FocusableCard
+                  focusScale={1.03}
+                  onPress={() => {
+                    onOpenMediaAccessSettings();
+                    onClose();
+                  }}
+                  style={[
+                    styles.systemBtn,
+                    !hasMediaAccess && styles.systemBtnAccent,
+                  ]}
+                  focusedStyle={styles.btnFocused}
+                >
+                  <Ionicons
+                    name={hasMediaAccess ? 'checkmark-circle' : 'musical-notes-outline'}
+                    size={18}
+                    color={hasMediaAccess ? COLORS.accentEmerald : COLORS.accentGold}
+                  />
+                  <Text style={styles.systemBtnText}>
+                    {hasMediaAccess ? 'Live Media Access Enabled' : 'Enable Live Media Access'}
+                  </Text>
+                </FocusableCard>
+              ) : null}
 
               {isNative ? (
                 <FocusableCard

@@ -1,6 +1,6 @@
-import { NativeModules, Platform } from 'react-native';
+import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
 import { ACCENT_PALETTE, FALLBACK_APPS } from '../data/fallbackData';
-import { AppItem, VolumeState } from '../types/launcher';
+import { AppItem, NowPlayingState, VolumeState } from '../types/launcher';
 
 type MediaKeyAction = 'PLAY_PAUSE' | 'NEXT' | 'PREVIOUS' | 'STOP';
 type VolumeDirection = 'UP' | 'DOWN' | 'MUTE';
@@ -22,9 +22,16 @@ interface TvLauncherNativeModule {
   isDefaultLauncher(): Promise<boolean>;
   requestDefaultLauncher(): Promise<string>;
   pickBackgroundImage(): Promise<string | null>;
+  hasMediaListenerAccess(): Promise<boolean>;
+  openNotificationListenerSettings(): Promise<boolean>;
+  getNowPlaying(): Promise<NowPlayingState>;
+  startMediaSessionTracking(): void;
+  stopMediaSessionTracking(): void;
   sendMediaKey(action: MediaKeyAction): Promise<boolean>;
   adjustVolume(direction: VolumeDirection): Promise<VolumeState>;
   getVolumeState(): Promise<VolumeState>;
+  addListener(eventName: string): void;
+  removeListeners(count: number): void;
 }
 
 const nativeModule = NativeModules.TvLauncher as TvLauncherNativeModule | undefined;
@@ -170,6 +177,64 @@ export async function sendMediaKey(action: MediaKeyAction): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+export async function hasMediaListenerAccess(): Promise<boolean> {
+  if (!isNativeLauncherAvailable() || !nativeModule?.hasMediaListenerAccess) {
+    return false;
+  }
+  try {
+    return await nativeModule.hasMediaListenerAccess();
+  } catch {
+    return false;
+  }
+}
+
+export async function openNotificationListenerSettings(): Promise<boolean> {
+  if (!isNativeLauncherAvailable() || !nativeModule?.openNotificationListenerSettings) {
+    return false;
+  }
+  try {
+    return await nativeModule.openNotificationListenerSettings();
+  } catch {
+    return false;
+  }
+}
+
+export async function getNowPlaying(): Promise<NowPlayingState | null> {
+  if (!isNativeLauncherAvailable() || !nativeModule?.getNowPlaying) {
+    return null;
+  }
+  try {
+    return await nativeModule.getNowPlaying();
+  } catch {
+    return null;
+  }
+}
+
+export function startMediaSessionTracking(): void {
+  if (isNativeLauncherAvailable() && nativeModule?.startMediaSessionTracking) {
+    nativeModule.startMediaSessionTracking();
+  }
+}
+
+export function stopMediaSessionTracking(): void {
+  if (isNativeLauncherAvailable() && nativeModule?.stopMediaSessionTracking) {
+    nativeModule.stopMediaSessionTracking();
+  }
+}
+
+export function subscribeMediaSession(
+  listener: (state: NowPlayingState) => void
+): () => void {
+  if (!isNativeLauncherAvailable() || !nativeModule) {
+    return () => {};
+  }
+  const emitter = new NativeEventEmitter(nativeModule as any);
+  const sub = emitter.addListener('mediaSessionChanged', (data) => {
+    listener(data as NowPlayingState);
+  });
+  return () => sub.remove();
 }
 
 export async function adjustVolume(direction: VolumeDirection): Promise<VolumeState | null> {
