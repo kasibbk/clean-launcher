@@ -19,6 +19,9 @@ interface TvLauncherNativeModule {
   launchApp(packageName: string): Promise<boolean>;
   openAppSettings(packageName: string): void;
   openSystemSettings(): void;
+  isDefaultLauncher(): Promise<boolean>;
+  requestDefaultLauncher(): Promise<string>;
+  pickBackgroundImage(): Promise<string | null>;
   sendMediaKey(action: MediaKeyAction): Promise<boolean>;
   adjustVolume(direction: VolumeDirection): Promise<VolumeState>;
   getVolumeState(): Promise<VolumeState>;
@@ -99,6 +102,63 @@ export function openSystemSettings(): void {
   if (isNativeLauncherAvailable() && nativeModule) {
     nativeModule.openSystemSettings();
   }
+}
+
+export async function isDefaultLauncher(): Promise<boolean> {
+  if (!isNativeLauncherAvailable() || !nativeModule?.isDefaultLauncher) {
+    return false;
+  }
+  try {
+    return await nativeModule.isDefaultLauncher();
+  } catch {
+    return false;
+  }
+}
+
+export async function requestDefaultLauncher(): Promise<string | null> {
+  if (!isNativeLauncherAvailable() || !nativeModule?.requestDefaultLauncher) {
+    return null;
+  }
+  try {
+    return await nativeModule.requestDefaultLauncher();
+  } catch {
+    return null;
+  }
+}
+
+export async function pickBackgroundImage(): Promise<string | null> {
+  if (isNativeLauncherAvailable() && nativeModule?.pickBackgroundImage) {
+    try {
+      return await nativeModule.pickBackgroundImage();
+    } catch {
+      return null;
+    }
+  }
+
+  if (Platform.OS === 'web' && typeof document !== 'undefined') {
+    return new Promise((resolve) => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/*';
+      input.onchange = () => {
+        const file = input.files?.[0];
+        if (!file) {
+          resolve(null);
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          resolve(typeof reader.result === 'string' ? reader.result : null);
+        };
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(file);
+      };
+      input.oncancel = () => resolve(null);
+      input.click();
+    });
+  }
+
+  return null;
 }
 
 export async function sendMediaKey(action: MediaKeyAction): Promise<boolean> {

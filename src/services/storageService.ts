@@ -1,11 +1,85 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEFAULT_FAVORITE_PACKAGES, DEFAULT_SETTINGS } from '../data/fallbackData';
-import { AppItem, LauncherSettings, WeatherData } from '../types/launcher';
+import {
+  AppItem,
+  CalendarConfig,
+  CalendarDesign,
+  CalendarEvent,
+  CalendarProviderType,
+  CalendarSource,
+  LauncherSettings,
+  WeatherData,
+} from '../types/launcher';
+
+const VALID_DESIGNS: CalendarDesign[] = ['full', 'horizontal', 'next-event', 'agenda'];
+const VALID_PROVIDERS: CalendarProviderType[] = ['ics', 'google-api', 'demo'];
+
+export function migrateCalendarConfig(rawCalendar: any): CalendarConfig {
+  if (!rawCalendar || typeof rawCalendar !== 'object') {
+    return DEFAULT_SETTINGS.calendar;
+  }
+
+  const design: CalendarDesign = VALID_DESIGNS.includes(rawCalendar.design)
+    ? rawCalendar.design
+    : 'full';
+
+  if (Array.isArray(rawCalendar.calendars)) {
+    const calendars: CalendarSource[] = rawCalendar.calendars
+      .filter(
+        (item: any) =>
+          item &&
+          typeof item === 'object' &&
+          typeof item.id === 'string' &&
+          VALID_PROVIDERS.includes(item.sourceType)
+      )
+      .map((item: any) => ({
+        id: item.id,
+        name: typeof item.name === 'string' && item.name.trim() ? item.name.trim() : 'Calendar',
+        sourceType: item.sourceType as CalendarProviderType,
+        enabled: item.enabled !== false,
+        color: typeof item.color === 'string' && item.color ? item.color : '#38BDF8',
+        icsUrl: typeof item.icsUrl === 'string' ? item.icsUrl : undefined,
+        googleCalendarId:
+          typeof item.googleCalendarId === 'string' ? item.googleCalendarId : undefined,
+        googleApiKey: typeof item.googleApiKey === 'string' ? item.googleApiKey : undefined,
+        googleAccessToken:
+          typeof item.googleAccessToken === 'string' ? item.googleAccessToken : undefined,
+      }));
+    return { design, calendars };
+  }
+
+  // Legacy single-calendar migration
+  const legacyType = rawCalendar.sourceType;
+  if (VALID_PROVIDERS.includes(legacyType)) {
+    const migrated: CalendarSource = {
+      id: 'cal-migrated-1',
+      name: legacyType === 'demo' ? 'Demo Calendar' : 'Google Calendar',
+      sourceType: legacyType as CalendarProviderType,
+      enabled: true,
+      color: '#38BDF8',
+      icsUrl: typeof rawCalendar.icsUrl === 'string' ? rawCalendar.icsUrl : undefined,
+      googleCalendarId:
+        typeof rawCalendar.googleCalendarId === 'string'
+          ? rawCalendar.googleCalendarId
+          : 'primary',
+      googleApiKey:
+        typeof rawCalendar.googleApiKey === 'string' ? rawCalendar.googleApiKey : undefined,
+      googleAccessToken:
+        typeof rawCalendar.googleAccessToken === 'string'
+          ? rawCalendar.googleAccessToken
+          : undefined,
+    };
+    return { design, calendars: [migrated] };
+  }
+
+  return { design, calendars: [] };
+}
 
 const KEYS = {
   favorites: '@clean_launcher/favorites',
   settings: '@clean_launcher/settings',
   weatherCache: '@clean_launcher/weather_cache',
+  calendarEvents: '@clean_launcher/calendar_events',
 } as const;
 
 export function toggleFavorite(favorites: string[], packageName: string): string[] {
@@ -79,6 +153,7 @@ export async function loadSettings(): Promise<LauncherSettings> {
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
+      calendar: migrateCalendarConfig(parsed.calendar),
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -106,6 +181,25 @@ export async function loadCachedWeather(): Promise<WeatherData | null> {
 export async function saveCachedWeather(weather: WeatherData): Promise<void> {
   try {
     await AsyncStorage.setItem(KEYS.weatherCache, JSON.stringify(weather));
+  } catch {
+    // Non-fatal persistence failure
+  }
+}
+
+export async function loadCachedCalendarEvents(): Promise<CalendarEvent[]> {
+  try {
+    const raw = await AsyncStorage.getItem(KEYS.calendarEvents);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as CalendarEvent[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveCachedCalendarEvents(events: CalendarEvent[]): Promise<void> {
+  try {
+    await AsyncStorage.setItem(KEYS.calendarEvents, JSON.stringify(events));
   } catch {
     // Non-fatal persistence failure
   }

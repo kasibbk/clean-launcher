@@ -1,5 +1,8 @@
 package com.cleanlauncher.tv
 
+import android.app.Activity
+import android.app.role.RoleManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -14,24 +17,88 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.util.Base64
 import android.view.KeyEvent
+import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
 import java.util.concurrent.Executors
 
 class TvLauncherModule(reactContext: ReactApplicationContext) :
-  ReactContextBaseJavaModule(reactContext) {
+  ReactContextBaseJavaModule(reactContext), ActivityEventListener {
+
+  companion object {
+    private const val REQUEST_CODE_ROLE_HOME = 1001
+    private const val REQUEST_CODE_PICK_IMAGE = 1002
+  }
 
   private val executor = Executors.newSingleThreadExecutor()
+  private var pendingImagePickerPromise: Promise? = null
+
+  init {
+    reactContext.addActivityEventListener(this)
+  }
 
   override fun getName(): String = "TvLauncher"
 
   override fun invalidate() {
+    reactApplicationContext.removeActivityEventListener(this)
     executor.shutdownNow()
     super.invalidate()
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    // No-op
+  }
+
+  override fun onActivityResult(
+    activity: Activity,
+    requestCode: Int,
+    resultCode: Int,
+    data: Intent?
+  ) {
+    if (requestCode != REQUEST_CODE_PICK_IMAGE) return
+
+    val promise = pendingImagePickerPromise ?: return
+    pendingImagePickerPromise = null
+
+    val uri = data?.data
+    if (resultCode != Activity.RESULT_OK || uri == null) {
+      promise.resolve(null)
+      return
+    }
+
+    executor.execute {
+      try {
+        val context = reactApplicationContext
+        val filesDir = context.filesDir
+        filesDir.listFiles { file ->
+          file.name.startsWith("tv_wallpaper_") && file.name.endsWith(".jpg")
+        }?.forEach { it.delete() }
+
+        val destFile = File(filesDir, "tv_wallpaper_${System.currentTimeMillis()}.jpg")
+        context.contentResolver.openInputStream(uri)?.use { input ->
+          FileOutputStream(destFile).use { output ->
+            input.copyTo(output)
+          }
+        } ?: run {
+          promise.resolve(null)
+          return@execute
+        }
+
+        promise.resolve("file://${destFile.absolutePath}")
+      } catch (e: Exception) {
+        promise.reject(
+          "IMAGE_PICK_ERROR",
+          e.localizedMessage ?: "Failed to save selected background image",
+          e
+        )
+      }
+    }
   }
 
   @ReactMethod
@@ -79,11 +146,7 @@ class TvLauncherModule(reactContext: ReactApplicationContext) :
             val category = resolveCategory(info.activityInfo.applicationInfo)
             val isTvApp = leanbackPackages.contains(pkg)
 
-            val bannerDrawable = try {
-              info.activityInfo.loadBanner(pm) ?: info.activityInfo.applicationInfo.loadBanner(pm)
-            } catch (_: Exception) {
-              null
-            }
+            val bannerDrawable = resolveBannerDrawable(pm, info, pkg)
             val iconDrawable = try {
               info.loadIcon(pm)
             } catch (_: Exception) {
@@ -95,7 +158,7 @@ class TvLauncherModule(reactContext: ReactApplicationContext) :
               Pair(category, isTvApp),
               Pair(
                 drawableToBase64(bannerDrawable, 320, 180),
-                drawableToBase64(iconDrawable, 128, 128)
+                drawableToBase64(iconDrawable, 192, 192)
               )
             )
           }
@@ -169,6 +232,122 @@ class TvLauncherModule(reactContext: ReactApplicationContext) :
     } catch (_: Exception) {
       // Ignored if unavailable on device
     }
+  }
+
+  @ReactMethod
+  fun pickBackgroundImage(promise: Promise) {
+    val activity = reactApplicationContext.currentActivity
+    if (activity == null) {
+      promise.reject("NO_ACTIVITY", "No active Activity available to open image picker")
+      return
+    }
+
+    pendingImagePickerPromise?.resolve(null)
+    pendingImagePickerPromise = promise
+
+    val openDocIntent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+      addCategory(Intent.CATEGORY_OPENABLE)
+      type = "image/*"
+    }
+
+    try {
+      activity.startActivityForResult(openDocIntent, REQUEST_CODE_PICK_IMAGE)
+    } catch (_: Exception) {
+      try {
+        val getContentIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+          addCategory(Intent.CATEGORY_OPENABLE)
+          type = "image/*"
+        }
+        activity.startActivityForResult(getContentIntent, REQUEST_CODE_PICK_IMAGE)
+      } catch (e: Exception) {
+        pendingImagePickerPromise = null
+        promise.reject(
+          "IMAGE_PICKER_UNAVAILABLE",
+          e.localizedMessage ?: "No file picker is available on this device",
+          e
+        )
+      }
+    }
+  }
+
+  @ReactMethod
+  fun isDefaultLauncher(promise: Promise) {
+    try {
+      promise.resolve(isCurrentlyDefaultLauncher())
+    } catch (e: Exception) {
+      promise.reject("DEFAULT_CHECK_ERROR", e.localizedMessage ?: "Failed to check default launcher", e)
+    }
+  }
+
+  @ReactMethod
+  fun requestDefaultLauncher(promise: Promise) {
+    try {
+      if (isCurrentlyDefaultLauncher()) {
+        promise.resolve("already_default")
+        return
+      }
+
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val roleManager = reactApplicationContext.getSystemService(RoleManager::class.java)
+        val activity = reactApplicationContext.currentActivity
+        if (
+          roleManager != null &&
+          roleManager.isRoleAvailable(RoleManager.ROLE_HOME) &&
+          !roleManager.isRoleHeld(RoleManager.ROLE_HOME) &&
+          activity != null
+        ) {
+          activity.startActivityForResult(
+            roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME),
+            REQUEST_CODE_ROLE_HOME
+          )
+          promise.resolve("role_dialog")
+          return
+        }
+      }
+
+      val fallbacks = mutableListOf<Pair<String, Intent>>(
+        "home_settings" to Intent(Settings.ACTION_HOME_SETTINGS)
+      )
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        fallbacks.add("default_apps_settings" to Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+      }
+      val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+        addCategory(Intent.CATEGORY_HOME)
+      }
+      fallbacks.add("chooser" to Intent.createChooser(homeIntent, "Select Home Screen"))
+      fallbacks.add("system_settings" to Intent(Settings.ACTION_SETTINGS))
+
+      for ((source, intent) in fallbacks) {
+        try {
+          intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+          reactApplicationContext.startActivity(intent)
+          promise.resolve(source)
+          return
+        } catch (_: Exception) {
+          // Try next fallback
+        }
+      }
+
+      promise.reject("DEFAULT_LAUNCHER_ERROR", "No system default Home screen prompt is available")
+    } catch (e: Exception) {
+      promise.reject("DEFAULT_LAUNCHER_ERROR", e.localizedMessage ?: "Failed to request default launcher", e)
+    }
+  }
+
+  private fun isCurrentlyDefaultLauncher(): Boolean {
+    val context = reactApplicationContext
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      val roleManager = context.getSystemService(RoleManager::class.java)
+      if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
+        return roleManager.isRoleHeld(RoleManager.ROLE_HOME)
+      }
+    }
+
+    val intent = Intent(Intent.ACTION_MAIN).apply {
+      addCategory(Intent.CATEGORY_HOME)
+    }
+    val resolved = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+    return resolved?.activityInfo?.packageName == context.packageName
   }
 
   @ReactMethod
@@ -266,6 +445,60 @@ class TvLauncherModule(reactContext: ReactApplicationContext) :
       }
     }
     return "apps"
+  }
+
+  private fun resolveBannerDrawable(
+    pm: PackageManager,
+    info: android.content.pm.ResolveInfo,
+    pkg: String
+  ): Drawable? {
+    val activityBanner = try {
+      pm.getActivityBanner(ComponentName(pkg, info.activityInfo.name))
+    } catch (_: Exception) {
+      null
+    }
+    if (activityBanner != null) return activityBanner
+
+    val loadedActivityBanner = try {
+      info.activityInfo.loadBanner(pm)
+    } catch (_: Exception) {
+      null
+    }
+    if (loadedActivityBanner != null) return loadedActivityBanner
+
+    val appBanner = try {
+      pm.getApplicationBanner(pkg)
+    } catch (_: Exception) {
+      null
+    }
+    if (appBanner != null) return appBanner
+
+    val loadedAppBanner = try {
+      info.activityInfo.applicationInfo.loadBanner(pm)
+    } catch (_: Exception) {
+      null
+    }
+    if (loadedAppBanner != null) return loadedAppBanner
+
+    val activityLogo = try {
+      info.activityInfo.loadLogo(pm)
+    } catch (_: Exception) {
+      null
+    }
+    if (activityLogo != null && activityLogo.intrinsicWidth > activityLogo.intrinsicHeight) {
+      return activityLogo
+    }
+
+    val appLogo = try {
+      info.activityInfo.applicationInfo.loadLogo(pm)
+    } catch (_: Exception) {
+      null
+    }
+    if (appLogo != null && appLogo.intrinsicWidth > appLogo.intrinsicHeight) {
+      return appLogo
+    }
+
+    return null
   }
 
   private fun drawableToBase64(drawable: Drawable?, maxWidth: Int, maxHeight: Int): String? {

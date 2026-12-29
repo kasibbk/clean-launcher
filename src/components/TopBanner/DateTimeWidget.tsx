@@ -33,15 +33,15 @@ export function DateTimeWidget({ time, dateLabel, greeting }: DateTimeWidgetProp
 const styles = StyleSheet.create({
   container: {
     justifyContent: 'center',
-    paddingRight: 20,
-    minWidth: 195,
+    paddingRight: 8,
+    minWidth: 196,
   },
   greeting: {
     color: COLORS.textMuted,
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: '700',
-    letterSpacing: 1.8,
-    marginBottom: 2,
+    letterSpacing: 1.6,
+    marginBottom: 4,
   },
   timeRow: {
     flexDirection: 'row',
@@ -51,8 +51,8 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
     fontSize: TYPOGRAPHY.clockSize,
     fontWeight: '300',
-    letterSpacing: -1.5,
-    lineHeight: 52,
+    letterSpacing: -2,
+    lineHeight: 60,
     fontVariant: ['tabular-nums'],
   },
   period: {
@@ -60,13 +60,13 @@ const styles = StyleSheet.create({
     fontSize: TYPOGRAPHY.clockPeriodSize,
     fontWeight: '600',
     marginLeft: 6,
-    marginBottom: 9,
-    letterSpacing: 0.6,
+    marginBottom: 8,
+    letterSpacing: 0.5,
   },
   date: {
     color: COLORS.textSecondary,
     fontSize: TYPOGRAPHY.dateSize,
     fontWeight: '500',
-    marginTop: 2,
+    marginTop: 4,
   },
 });

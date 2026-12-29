@@ -1,27 +1,41 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { AppState, Platform, SafeAreaView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { AmbientBackground } from '../components/AmbientBackground';
 import { AppActionModal } from '../components/AppActionModal';
 import { AppRibbon } from '../components/AppRibbon/AppRibbon';
+import { CalendarEventsModal } from '../components/CalendarEventsModal';
+import { CalendarSettingsModal } from '../components/CalendarSettingsModal';
 import { SettingsModal } from '../components/SettingsModal';
 import { StatusToast } from '../components/StatusToast';
 import { TopBanner } from '../components/TopBanner/TopBanner';
 import { DEFAULT_SETTINGS } from '../data/fallbackData';
+import { useCalendarEvents } from '../hooks/useCalendarEvents';
 import { useClock } from '../hooks/useClock';
 import { useInstalledApps } from '../hooks/useInstalledApps';
 import { useMediaControls } from '../hooks/useMediaControls';
 import { useWeather } from '../hooks/useWeather';
 import { useWebSpatialNav } from '../hooks/useWebSpatialNav';
-import { openAppSettings, openSystemSettings } from '../services/nativeLauncher';
+import {
+  isDefaultLauncher,
+  openAppSettings,
+  openSystemSettings,
+  pickBackgroundImage,
+  requestDefaultLauncher,
+} from '../services/nativeLauncher';
 import { loadSettings, saveSettings } from '../services/storageService';
 import { COLORS, SPACING } from '../theme/tokens';
-import { AppItem, LauncherSettings } from '../types/launcher';
+import { ActiveRibbon, AppItem, CalendarConfig, LauncherSettings } from '../types/launcher';
 
 export function LauncherScreen() {
   const [settings, setSettings] = useState<LauncherSettings>(DEFAULT_SETTINGS);
   const [focusedApp, setFocusedApp] = useState<AppItem | null>(null);
   const [actionApp, setActionApp] = useState<AppItem | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [calendarSettingsOpen, setCalendarSettingsOpen] = useState(false);
+  const [calendarModalOpen, setCalendarModalOpen] = useState(false);
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState<Date | null>(null);
+  const [activeRibbon, setActiveRibbon] = useState<ActiveRibbon>('favorites');
+  const [isDefaultHome, setIsDefaultHome] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -54,8 +68,59 @@ export function LauncherScreen() {
 
   const clock = useClock(settings.use24Hour, settings.showSeconds);
   const { weather, loading: weatherLoading, refresh: refreshWeather } = useWeather(settings);
+  const calendarState = useCalendarEvents(settings.calendar.calendars);
   const media = useMediaControls();
   const apps = useInstalledApps();
+  const connectedCalendarCount = settings.calendar.calendars.filter((c) => c.enabled).length;
+  const hasConnectedCalendars = connectedCalendarCount > 0;
+
+  const updateCalendarConfig = useCallback(
+    (nextCalendar: CalendarConfig) => {
+      updateSettings({ calendar: nextCalendar });
+    },
+    [updateSettings]
+  );
+
+  const checkDefaultHome = useCallback(async () => {
+    if (!apps.isNative) return;
+    const isDefault = await isDefaultLauncher();
+    setIsDefaultHome(isDefault);
+  }, [apps.isNative]);
+
+  useEffect(() => {
+    if (!apps.isNative) return;
+    checkDefaultHome();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        checkDefaultHome();
+      }
+    });
+    return () => sub.remove();
+  }, [apps.isNative, checkDefaultHome]);
+
+  const handleRequestDefaultLauncher = useCallback(async () => {
+    if (!apps.isNative) {
+      showToast('Available on Android TV');
+      return;
+    }
+    const result = await requestDefaultLauncher();
+    if (result === 'already_default') {
+      setIsDefaultHome(true);
+      showToast('Already set as default Home screen');
+    } else if (result) {
+      showToast('Choose Clean Launcher as your Home app');
+    } else {
+      showToast('Could not open Home screen chooser');
+    }
+  }, [apps.isNative, showToast]);
+
+  const handlePickBackgroundImage = useCallback(async () => {
+    const uri = await pickBackgroundImage();
+    if (uri) {
+      updateSettings({ backgroundImageUri: uri });
+      showToast('Background wallpaper updated');
+    }
+  }, [showToast, updateSettings]);
 
   const handleRefreshWeather = useCallback(async () => {
     const fresh = await refreshWeather();
@@ -99,7 +164,10 @@ export function LauncherScreen() {
     [apps.installedApps]
   );
 
-  useWebSpatialNav(!actionApp && !settingsOpen, handleQuickActionByPackage);
+  useWebSpatialNav(
+    !actionApp && !settingsOpen && !calendarModalOpen && !calendarSettingsOpen,
+    handleQuickActionByPackage
+  );
 
   const favIndex = actionApp
     ? apps.favoritePackages.indexOf(actionApp.packageName)
@@ -107,78 +175,77 @@ export function LauncherScreen() {
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.background} />
+      <StatusBar barStyle="light-content" />
       <AmbientBackground
         dayPeriod={clock.dayPeriod}
         accentColor={focusedApp?.accentColor}
+        backgroundImageUri={settings.backgroundImageUri}
       />
 
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
+        <View style={styles.viewport}>
           <TopBanner
+            today={clock.now}
             time={clock.time}
             dateLabel={clock.dateLabel}
             greeting={clock.greeting}
             weather={weather}
             weatherLoading={weatherLoading}
             tempUnit={settings.tempUnit}
+            use24Hour={settings.use24Hour}
             onRefreshWeather={handleRefreshWeather}
+            calendarDesign={settings.calendar.design}
+            hasConnectedCalendars={hasConnectedCalendars}
+            connectedCalendarCount={connectedCalendarCount}
+            calendarEvents={calendarState.events}
+            calendarLoading={calendarState.loading}
+            onOpenCalendarModal={(selectedDate) => {
+              setSelectedCalendarDate(selectedDate ?? null);
+              setCalendarModalOpen(true);
+            }}
+            onOpenCalendarSettings={() => setCalendarSettingsOpen(true)}
             track={media.currentTrack}
             isPlaying={media.isPlaying}
-            volume={media.volume}
-            maxVolume={media.maxVolume}
             isMuted={media.isMuted}
             isNativeMedia={media.isNativeMode}
             onPlayPause={media.playPause}
             onPrevious={media.previous}
             onNext={media.next}
-            onVolumeDown={media.volumeDown}
-            onVolumeUp={media.volumeUp}
             onToggleMute={media.toggleMute}
             onOpenSettings={() => setSettingsOpen(true)}
+            showSetDefaultHome={apps.isNative && !isDefaultHome}
+            onRequestDefaultLauncher={handleRequestDefaultLauncher}
           />
 
-          <AppRibbon
-            title="Favorites"
-            apps={apps.favoriteApps}
-            variant="favorite"
-            isFavorite={apps.isFavorite}
-            onPressApp={handleLaunchApp}
-            onLongPressApp={setActionApp}
-            onFocusApp={setFocusedApp}
-            preferredFirstFocus
-            hint={Platform.OS === 'web' ? 'Press F for options' : 'Long-press OK to arrange'}
-            emptyMessage="Long-press any app below to pin it to Favorites."
-          />
+          <View style={styles.wallpaperStage} />
 
-          <AppRibbon
-            title="Installed Apps"
-            apps={apps.filteredInstalledApps}
-            variant="installed"
-            isFavorite={apps.isFavorite}
-            onPressApp={handleLaunchApp}
-            onLongPressApp={setActionApp}
-            onFocusApp={setFocusedApp}
-            activeCategory={apps.activeCategory}
-            onSelectCategory={apps.setActiveCategory}
-            emptyMessage="No apps found in this category."
-          />
+          <View style={styles.bottomDock}>
+            <AppRibbon
+              activeRibbon={activeRibbon}
+              onSelectRibbon={setActiveRibbon}
+              favoriteApps={apps.favoriteApps}
+              installedApps={apps.filteredInstalledApps}
+              totalInstalledCount={apps.installedApps.length}
+              isFavorite={apps.isFavorite}
+              onPressApp={handleLaunchApp}
+              onLongPressApp={setActionApp}
+              onFocusApp={setFocusedApp}
+              activeCategory={apps.activeCategory}
+              onSelectCategory={apps.setActiveCategory}
+            />
 
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>
-              {apps.isNative ? 'Android TV Launcher' : 'Preview Mode · Demo Apps'}
-            </Text>
-            <Text style={styles.footerText}>
-              {Platform.OS === 'web'
-                ? 'Arrow keys to navigate · Enter to launch · F for app menu'
-                : 'D-Pad to navigate · OK to launch · Hold OK for app menu'}
-            </Text>
+            <View style={styles.footer}>
+              <Text style={styles.footerText}>
+                {apps.isNative ? 'Android TV Launcher' : 'Preview Mode · Demo Apps'}
+              </Text>
+              <Text style={styles.footerText}>
+                {Platform.OS === 'web'
+                  ? 'Arrow keys to navigate · Enter to launch · F for app menu'
+                  : 'D-Pad to navigate · OK to launch · Hold OK for app menu'}
+              </Text>
+            </View>
           </View>
-        </ScrollView>
+        </View>
       </SafeAreaView>
 
       <AppActionModal
@@ -199,6 +266,7 @@ export function LauncherScreen() {
         visible={settingsOpen}
         settings={settings}
         isNative={apps.isNative}
+        isDefaultHome={isDefaultHome}
         onClose={() => setSettingsOpen(false)}
         onUpdateSettings={updateSettings}
         onRefreshApps={() => {
@@ -206,6 +274,42 @@ export function LauncherScreen() {
           showToast('Refreshing apps...');
         }}
         onOpenSystemSettings={openSystemSettings}
+        onRequestDefaultLauncher={handleRequestDefaultLauncher}
+        onPickBackgroundImage={handlePickBackgroundImage}
+      />
+
+      <CalendarSettingsModal
+        visible={calendarSettingsOpen}
+        calendarConfig={settings.calendar}
+        eventsCount={calendarState.events.length}
+        loading={calendarState.loading}
+        error={calendarState.error}
+        errorsById={calendarState.errorsById}
+        lastSyncedAt={calendarState.lastSyncedAt}
+        onClose={() => setCalendarSettingsOpen(false)}
+        onUpdateCalendarConfig={updateCalendarConfig}
+        onSyncNow={() => {
+          calendarState.refresh();
+          showToast('Syncing calendars...');
+        }}
+      />
+
+      <CalendarEventsModal
+        visible={calendarModalOpen}
+        selectedDate={selectedCalendarDate}
+        today={clock.now}
+        use24Hour={settings.use24Hour}
+        events={calendarState.events}
+        hasConnectedCalendars={hasConnectedCalendars}
+        loading={calendarState.loading}
+        error={calendarState.error}
+        onClose={() => setCalendarModalOpen(false)}
+        onClearSelectedDate={() => setSelectedCalendarDate(null)}
+        onRefresh={() => {
+          calendarState.refresh();
+          showToast('Syncing calendars...');
+        }}
+        onOpenSettings={() => setCalendarSettingsOpen(true)}
       />
 
       <StatusToast message={toast} />
@@ -221,23 +325,28 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
-  scroll: {
+  viewport: {
+    flex: 1,
+    justifyContent: 'space-between',
+  },
+  wallpaperStage: {
     flex: 1,
   },
-  scrollContent: {
-    paddingBottom: 36,
+  bottomDock: {
+    paddingBottom: 8,
   },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     flexWrap: 'wrap',
-    gap: 10,
-    marginTop: 22,
+    gap: 8,
+    marginTop: 0,
     paddingHorizontal: SPACING.screenX,
   },
   footerText: {
-    color: COLORS.textMuted,
-    fontSize: 12,
+    color: COLORS.textSecondary,
+    fontSize: 10,
+    opacity: 0.68,
   },
 });

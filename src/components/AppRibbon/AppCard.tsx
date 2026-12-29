@@ -28,7 +28,8 @@ export function AppCard({
   const isFavorite = variant === 'favorite';
   const width = isFavorite ? CARD_SIZES.favoriteWidth : CARD_SIZES.installedWidth;
   const height = isFavorite ? CARD_SIZES.favoriteHeight : CARD_SIZES.installedHeight;
-  const showBanner = Boolean(isFavorite && app.banner);
+  const hasBanner = Boolean(app.banner);
+  const hasIcon = Boolean(app.icon);
 
   return (
     <FocusableCard
@@ -36,7 +37,7 @@ export function AppCard({
       onLongPress={onLongPress}
       onFocus={onFocus}
       hasTVPreferredFocus={hasTVPreferredFocus}
-      focusScale={isFavorite ? 1.07 : 1.06}
+      focusScale={isFavorite ? 1.09 : 1.08}
       focusBorderColor={COLORS.borderFocus}
       packageName={app.packageName}
       accessibilityLabel={`${app.name}${isFavorited ? ', favorited' : ''}. Long press for options.`}
@@ -46,95 +47,101 @@ export function AppCard({
         {
           width,
           height,
-          borderRadius: isFavorite ? RADIUS.xl : RADIUS.lg,
+          borderRadius: isFavorite ? 12 : 10,
         },
       ]}
     >
       {({ focused }) => (
         <View style={styles.inner}>
-          {showBanner ? (
-            <Image
-              source={{ uri: app.banner }}
-              style={StyleSheet.absoluteFill}
-              resizeMode="cover"
-            />
-          ) : (
-            <LinearGradient
-              colors={[
-                `${app.accentColor}${focused ? '52' : '30'}`,
-                'rgba(18, 24, 38, 0.92)',
-              ]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={StyleSheet.absoluteFill}
-            />
-          )}
-
-          {showBanner && (
-            <LinearGradient
-              colors={['transparent', 'rgba(6, 8, 13, 0.85)']}
-              locations={[0.45, 1]}
-              style={StyleSheet.absoluteFill}
-            />
-          )}
-
-          {isFavorited && !isFavorite && (
-            <View style={styles.favBadge}>
-              <Ionicons name="star" size={11} color={COLORS.accentGold} />
-            </View>
-          )}
-
-          {isFavorite && (
-            <View style={styles.favTag}>
-              <Ionicons name="star" size={11} color={COLORS.accentGold} />
-            </View>
-          )}
-
-          {!showBanner && (
-            <View style={styles.content}>
-              <View
-                style={[
-                  isFavorite ? styles.iconWrapFav : styles.iconWrapInstalled,
-                  {
-                    backgroundColor: app.icon
-                      ? 'rgba(255, 255, 255, 0.08)'
-                      : `${app.accentColor}2E`,
-                  },
+          {hasBanner ? (
+            <>
+              <Image
+                source={{ uri: app.banner }}
+                style={StyleSheet.absoluteFill}
+                resizeMode="cover"
+              />
+              <LinearGradient
+                colors={['transparent', 'rgba(5, 8, 14, 0.82)']}
+                locations={[0.52, 1]}
+                style={StyleSheet.absoluteFill}
+              />
+            </>
+          ) : hasIcon ? (
+            <>
+              <Image
+                source={{ uri: app.icon }}
+                style={[StyleSheet.absoluteFill, styles.iconBackdrop]}
+                resizeMode="cover"
+                blurRadius={14}
+              />
+              <LinearGradient
+                colors={[
+                  `${app.accentColor}${focused ? '40' : '28'}`,
+                  'rgba(6, 9, 15, 0.62)',
+                  'rgba(5, 8, 14, 0.88)',
                 ]}
-              >
-                {app.icon ? (
-                  <Image
-                    source={{ uri: app.icon }}
-                    style={isFavorite ? styles.appIconFav : styles.appIconInstalled}
-                    resizeMode="contain"
-                  />
-                ) : (
-                  <Ionicons
-                    name={(app.fallbackIcon || 'apps') as any}
-                    size={isFavorite ? 30 : 26}
-                    color={COLORS.textPrimary}
-                  />
-                )}
+                locations={[0, 0.55, 1]}
+                style={StyleSheet.absoluteFill}
+              />
+              <View style={styles.iconHeroWrap}>
+                <Image
+                  source={{ uri: app.icon }}
+                  style={isFavorite ? styles.heroIconFav : styles.heroIconInstalled}
+                  resizeMode="contain"
+                />
               </View>
-              <Text
-                style={[
-                  styles.label,
-                  isFavorite ? styles.labelFav : styles.labelInstalled,
+            </>
+          ) : (
+            <>
+              <LinearGradient
+                colors={[
+                  `${app.accentColor}${focused ? 'D8' : 'A8'}`,
+                  `${app.accentColor}52`,
+                  'rgba(10, 14, 22, 0.94)',
                 ]}
-                numberOfLines={1}
-              >
-                {app.name}
-              </Text>
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <View style={styles.watermarkWrap} pointerEvents="none">
+                <Ionicons
+                  name={(app.fallbackIcon || 'apps') as any}
+                  size={isFavorite ? 68 : 58}
+                  color="rgba(255, 255, 255, 0.16)"
+                />
+              </View>
+              <View style={styles.emblemWrap}>
+                <Ionicons
+                  name={(app.fallbackIcon || 'apps') as any}
+                  size={isFavorite ? 26 : 22}
+                  color={COLORS.textPrimary}
+                />
+              </View>
+              <LinearGradient
+                colors={['transparent', 'rgba(5, 8, 14, 0.72)']}
+                locations={[0.48, 1]}
+                style={StyleSheet.absoluteFill}
+              />
+            </>
+          )}
+
+          {(isFavorited || isFavorite) && (
+            <View style={styles.starBadge}>
+              <Ionicons name="star" size={8} color={COLORS.accentGold} />
             </View>
           )}
 
-          {showBanner && (
-            <View style={styles.bannerFooter}>
-              <Text style={styles.bannerLabel} numberOfLines={1}>
-                {app.name}
-              </Text>
-            </View>
-          )}
+          <View style={styles.bannerFooter}>
+            <Text
+              style={[
+                styles.bannerLabel,
+                isFavorite ? styles.bannerLabelFav : styles.bannerLabelInstalled,
+              ]}
+              numberOfLines={1}
+            >
+              {app.name}
+            </Text>
+          </View>
         </View>
       )}
     </FocusableCard>
@@ -144,88 +151,79 @@ export function AppCard({
 const styles = StyleSheet.create({
   card: {
     overflow: 'hidden',
-    backgroundColor: COLORS.glass,
+    backgroundColor: '#0F1522',
     borderColor: COLORS.borderSubtle,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.45,
+    shadowRadius: 12,
+    elevation: 6,
   },
   inner: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  content: {
+  iconBackdrop: {
+    opacity: 0.58,
+    transform: [{ scale: 1.25 }],
+  },
+  iconHeroWrap: {
+    marginBottom: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 14,
   },
-  iconWrapFav: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 10,
-  },
-  iconWrapInstalled: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-  },
-  appIconFav: {
+  heroIconFav: {
     width: 42,
     height: 42,
     borderRadius: 10,
   },
-  appIconInstalled: {
+  heroIconInstalled: {
     width: 36,
     height: 36,
-    borderRadius: 9,
+    borderRadius: 8,
   },
-  label: {
-    color: COLORS.textPrimary,
-    textAlign: 'center',
-  },
-  labelFav: {
-    fontSize: 15,
-    fontWeight: '600',
-    letterSpacing: 0.2,
-  },
-  labelInstalled: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  bannerFooter: {
+  watermarkWrap: {
     position: 'absolute',
-    left: 14,
-    right: 14,
-    bottom: 10,
+    right: -10,
+    top: -10,
+    transform: [{ rotate: '-14deg' }],
   },
-  bannerLabel: {
-    color: COLORS.textPrimary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  favBadge: {
+  emblemWrap: {
     position: 'absolute',
+    left: 10,
     top: 10,
-    right: 10,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: 'rgba(9, 12, 18, 0.72)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  favTag: {
+  bannerFooter: {
     position: 'absolute',
-    top: 10,
-    right: 10,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: 'rgba(9, 12, 18, 0.58)',
+    left: 8,
+    right: 8,
+    bottom: 5,
+  },
+  bannerLabel: {
+    color: COLORS.textPrimary,
+    fontWeight: '600',
+    textShadowColor: 'rgba(0, 0, 0, 0.75)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
+  },
+  bannerLabelFav: {
+    fontSize: 11,
+    letterSpacing: 0.15,
+  },
+  bannerLabelInstalled: {
+    fontSize: 10.5,
+  },
+  starBadge: {
+    position: 'absolute',
+    top: 5,
+    right: 5,
+    width: 16,
+    height: 16,
+    borderRadius: RADIUS.pill,
+    backgroundColor: 'rgba(9, 12, 18, 0.72)',
     alignItems: 'center',
     justifyContent: 'center',
   },

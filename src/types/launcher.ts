@@ -1,4 +1,45 @@
 export type AppCategory = 'all' | 'video' | 'music' | 'game' | 'apps';
+export type ActiveRibbon = 'favorites' | 'installed';
+export type CalendarDesign = 'full' | 'horizontal' | 'next-event' | 'agenda';
+export type CalendarProviderType = 'ics' | 'google-api' | 'demo';
+export type CalendarSourceType = 'none' | CalendarProviderType;
+
+export interface CalendarSource {
+  id: string;
+  name: string;
+  sourceType: CalendarProviderType;
+  enabled: boolean;
+  color: string;
+  icsUrl?: string;
+  googleCalendarId?: string;
+  googleApiKey?: string;
+  googleAccessToken?: string;
+}
+
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  startIso: string;
+  endIso: string;
+  allDay: boolean;
+  location?: string;
+  description?: string;
+  color?: string;
+  calendarName?: string;
+  sourceId?: string;
+}
+
+export interface CalendarConfig {
+  design: CalendarDesign;
+  calendars: CalendarSource[];
+}
+
+export interface WallpaperPreset {
+  id: string;
+  label: string;
+  uri: string | null;
+  previewColor: string;
+}
 
 export interface AppItem {
   packageName: string;
@@ -57,6 +98,8 @@ export interface LauncherSettings {
   tempUnit: 'C' | 'F';
   use24Hour: boolean;
   showSeconds: boolean;
+  backgroundImageUri: string | null;
+  calendar: CalendarConfig;
 }
 
 export type DayPeriod = 'morning' | 'afternoon' | 'evening' | 'night';

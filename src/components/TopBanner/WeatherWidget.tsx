@@ -26,7 +26,7 @@ export function WeatherWidget({
   return (
     <FocusableCard
       onPress={onRefresh}
-      focusScale={1.03}
+      focusScale={1.02}
       style={styles.card}
       focusedStyle={styles.cardFocused}
       accessibilityLabel={`Weather in ${weather.city}, ${temp} ${weather.condition}. Press to refresh.`}
@@ -39,7 +39,7 @@ export function WeatherWidget({
           ) : (
             <Ionicons
               name={weather.iconName as any}
-              size={30}
+              size={20}
               color={weather.isDay ? COLORS.accentGold : COLORS.accentBlue}
             />
           )}
@@ -64,10 +64,10 @@ export function WeatherWidget({
               H {high}  L {low}
             </Text>
             <View style={styles.dot} />
-            <Ionicons name="water-outline" size={12} color={COLORS.textMuted} />
+            <Ionicons name="water-outline" size={11} color={COLORS.textMuted} />
             <Text style={styles.metaText}>{weather.humidity}%</Text>
             <View style={styles.dot} />
-            <Ionicons name="leaf-outline" size={12} color={COLORS.textMuted} />
+            <Ionicons name="leaf-outline" size={11} color={COLORS.textMuted} />
             <Text style={styles.metaText}>{weather.windKmh} km/h</Text>
           </View>
         </View>
@@ -78,12 +78,14 @@ export function WeatherWidget({
 
 const styles = StyleSheet.create({
   card: {
+    width: '100%',
+    height: 80,
     borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.glassSubtle,
+    backgroundColor: COLORS.bannerGlass,
     borderColor: COLORS.borderSubtle,
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    minWidth: 260,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    justifyContent: 'center',
   },
   cardFocused: {
     backgroundColor: COLORS.glassStrong,
@@ -93,17 +95,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   iconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 14,
+    marginRight: 10,
+    flexShrink: 0,
   },
   main: {
     justifyContent: 'center',
-    flexShrink: 1,
+    flex: 1,
+    minWidth: 0,
   },
   topLine: {
     flexDirection: 'row',
@@ -111,35 +115,36 @@ const styles = StyleSheet.create({
   },
   temp: {
     color: COLORS.textPrimary,
-    fontSize: 30,
+    fontSize: 22,
     fontWeight: '400',
     letterSpacing: -0.5,
-    marginRight: 12,
+    marginRight: 9,
     fontVariant: ['tabular-nums'],
   },
   conditionCol: {
     justifyContent: 'center',
     flexShrink: 1,
+    minWidth: 0,
   },
   condition: {
     color: COLORS.textPrimary,
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: '600',
   },
   city: {
     color: COLORS.textSecondary,
-    fontSize: 12,
-    marginTop: 1,
+    fontSize: 10.5,
+    marginTop: 0,
   },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 6,
-    gap: 5,
+    marginTop: 2,
+    gap: 4,
   },
   metaText: {
     color: COLORS.textMuted,
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '500',
     fontVariant: ['tabular-nums'],
   },
@@ -148,6 +153,6 @@ const styles = StyleSheet.create({
     height: 3,
     borderRadius: 2,
     backgroundColor: 'rgba(255,255,255,0.2)',
-    marginHorizontal: 3,
+    marginHorizontal: 2,
   },
 });

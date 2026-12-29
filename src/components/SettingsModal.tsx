@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { PRESET_CITIES } from '../data/fallbackData';
+import { PRESET_CITIES, WALLPAPER_PRESETS } from '../data/fallbackData';
 import { searchCities } from '../services/weatherService';
 import { COLORS, RADIUS } from '../theme/tokens';
 import { CityResult, LauncherSettings } from '../types/launcher';
@@ -20,25 +20,32 @@ interface SettingsModalProps {
   visible: boolean;
   settings: LauncherSettings;
   isNative: boolean;
+  isDefaultHome: boolean;
   onClose: () => void;
   onUpdateSettings: (patch: Partial<LauncherSettings>) => void;
   onRefreshApps: () => void;
   onOpenSystemSettings: () => void;
+  onRequestDefaultLauncher: () => void;
+  onPickBackgroundImage: () => void;
 }
 
 export function SettingsModal({
   visible,
   settings,
   isNative,
+  isDefaultHome,
   onClose,
   onUpdateSettings,
   onRefreshApps,
   onOpenSystemSettings,
+  onRequestDefaultLauncher,
+  onPickBackgroundImage,
 }: SettingsModalProps) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<CityResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [wallpaperUrl, setWallpaperUrl] = useState('');
 
   const handleSearch = async () => {
     const trimmed = query.trim();
@@ -97,10 +104,26 @@ export function SettingsModal({
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollBody}>
+            {isNative ? (
+              <FocusableCard
+                hasTVPreferredFocus={isNative}
+                focusScale={1.03}
+                onPress={() => {
+                  onOpenSystemSettings();
+                  onClose();
+                }}
+                style={[styles.systemBtn, styles.systemBtnAccent, { marginBottom: 4 }]}
+                focusedStyle={styles.btnFocused}
+              >
+                <Ionicons name="tv-outline" size={18} color={COLORS.accentBlue} />
+                <Text style={styles.systemBtnText}>Android TV Settings</Text>
+              </FocusableCard>
+            ) : null}
+
             <Text style={styles.sectionLabel}>DISPLAY & CLOCK</Text>
             <View style={styles.toggleRow}>
               <FocusableCard
-                hasTVPreferredFocus
+                hasTVPreferredFocus={!isNative}
                 focusScale={1.03}
                 onPress={() =>
                   onUpdateSettings({
@@ -219,6 +242,100 @@ export function SettingsModal({
               })}
             </View>
 
+            <Text style={styles.sectionLabel}>BACKGROUND WALLPAPER</Text>
+            <View style={styles.presetGrid}>
+              {WALLPAPER_PRESETS.map((preset) => {
+                const active = settings.backgroundImageUri === preset.uri;
+                return (
+                  <FocusableCard
+                    key={preset.id}
+                    focusScale={1.04}
+                    onPress={() =>
+                      onUpdateSettings({ backgroundImageUri: preset.uri })
+                    }
+                    style={[styles.presetPill, active && styles.presetPillActive]}
+                    focusedStyle={styles.btnFocused}
+                  >
+                    <View style={styles.swatchRow}>
+                      <View
+                        style={[
+                          styles.swatchDot,
+                          { backgroundColor: preset.previewColor },
+                        ]}
+                      />
+                      <Text
+                        style={[
+                          styles.presetText,
+                          active && styles.presetTextActive,
+                        ]}
+                      >
+                        {preset.label}
+                      </Text>
+                    </View>
+                  </FocusableCard>
+                );
+              })}
+            </View>
+
+            <View style={[styles.systemRow, { marginTop: 12 }]}>
+              <FocusableCard
+                focusScale={1.03}
+                onPress={onPickBackgroundImage}
+                style={[styles.systemBtn, styles.systemBtnAccent]}
+                focusedStyle={styles.btnFocused}
+              >
+                <Ionicons name="image-outline" size={18} color={COLORS.accentBlue} />
+                <Text style={styles.systemBtnText}>Choose Image File</Text>
+              </FocusableCard>
+
+              {settings.backgroundImageUri ? (
+                <FocusableCard
+                  focusScale={1.03}
+                  onPress={() =>
+                    onUpdateSettings({ backgroundImageUri: null })
+                  }
+                  style={styles.systemBtn}
+                  focusedStyle={styles.btnFocused}
+                >
+                  <Ionicons name="refresh-outline" size={18} color={COLORS.textSecondary} />
+                  <Text style={styles.systemBtnText}>Reset to Ambient</Text>
+                </FocusableCard>
+              ) : null}
+            </View>
+
+            <View style={[styles.searchRow, { marginTop: 10 }]}>
+              <TextInput
+                value={wallpaperUrl}
+                onChangeText={setWallpaperUrl}
+                onSubmitEditing={() => {
+                  const trimmed = wallpaperUrl.trim();
+                  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+                    onUpdateSettings({ backgroundImageUri: trimmed });
+                    setWallpaperUrl('');
+                  }
+                }}
+                placeholder="Paste wallpaper image URL (https://...)"
+                placeholderTextColor={COLORS.textMuted}
+                style={styles.input}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              <FocusableCard
+                focusScale={1.04}
+                onPress={() => {
+                  const trimmed = wallpaperUrl.trim();
+                  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+                    onUpdateSettings({ backgroundImageUri: trimmed });
+                    setWallpaperUrl('');
+                  }
+                }}
+                style={styles.searchBtn}
+                focusedStyle={styles.searchBtnFocused}
+              >
+                <Text style={styles.searchBtnText}>Apply URL</Text>
+              </FocusableCard>
+            </View>
+
             <Text style={styles.sectionLabel}>SYSTEM</Text>
             <View style={styles.systemRow}>
               <FocusableCard
@@ -238,14 +355,25 @@ export function SettingsModal({
                 <FocusableCard
                   focusScale={1.03}
                   onPress={() => {
-                    onOpenSystemSettings();
+                    onRequestDefaultLauncher();
                     onClose();
                   }}
-                  style={styles.systemBtn}
+                  style={[
+                    styles.systemBtn,
+                    !isDefaultHome && styles.systemBtnAccent,
+                  ]}
                   focusedStyle={styles.btnFocused}
                 >
-                  <Ionicons name="tv-outline" size={18} color={COLORS.textPrimary} />
-                  <Text style={styles.systemBtnText}>Android TV Settings</Text>
+                  <Ionicons
+                    name={isDefaultHome ? 'checkmark-circle' : 'home-outline'}
+                    size={18}
+                    color={isDefaultHome ? COLORS.accentEmerald : COLORS.accentBlue}
+                  />
+                  <Text style={styles.systemBtnText}>
+                    {isDefaultHome
+                      ? 'Default Home Screen'
+                      : 'Set as Default Home Screen'}
+                  </Text>
                 </FocusableCard>
               ) : null}
             </View>
@@ -413,6 +541,18 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
     fontWeight: '600',
   },
+  swatchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  swatchDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+  },
   systemRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -427,6 +567,10 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.glass,
     borderColor: COLORS.borderSubtle,
+  },
+  systemBtnAccent: {
+    backgroundColor: 'rgba(56, 189, 248, 0.14)',
+    borderColor: 'rgba(56, 189, 248, 0.4)',
   },
   systemBtnText: {
     color: COLORS.textPrimary,

@@ -1,4 +1,13 @@
-import { AppItem, CityResult, LauncherSettings, MediaTrack, WeatherData } from '../types/launcher';
+import { AppItem, CityResult, LauncherSettings, MediaTrack, WallpaperPreset, WeatherData } from '../types/launcher';
+
+export const CALENDAR_COLOR_SWATCHES = [
+  '#38BDF8',
+  '#34D399',
+  '#FBBF24',
+  '#A78BFA',
+  '#FB7185',
+  '#2DD4BF',
+] as const;
 
 export const DEFAULT_SETTINGS: LauncherSettings = {
   city: 'San Francisco',
@@ -7,7 +16,51 @@ export const DEFAULT_SETTINGS: LauncherSettings = {
   tempUnit: 'C',
   use24Hour: false,
   showSeconds: false,
+  backgroundImageUri: null,
+  calendar: {
+    design: 'full',
+    calendars: [],
+  },
 };
+
+export const WALLPAPER_PRESETS: WallpaperPreset[] = [
+  {
+    id: 'ambient',
+    label: 'Ambient Dark',
+    uri: null,
+    previewColor: '#0F172A',
+  },
+  {
+    id: 'alpine-dusk',
+    label: 'Alpine Dusk',
+    uri: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1920&q=80',
+    previewColor: '#2B4C7E',
+  },
+  {
+    id: 'midnight-ocean',
+    label: 'Midnight Ocean',
+    uri: 'https://images.unsplash.com/photo-1505118380757-91f5f5632de0?auto=format&fit=crop&w=1920&q=80',
+    previewColor: '#123C4A',
+  },
+  {
+    id: 'aurora-night',
+    label: 'Aurora Night',
+    uri: 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=1920&q=80',
+    previewColor: '#10B981',
+  },
+  {
+    id: 'desert-twilight',
+    label: 'Desert Twilight',
+    uri: 'https://images.unsplash.com/photo-1509316785289-025f5b846b35?auto=format&fit=crop&w=1920&q=80',
+    previewColor: '#C2410C',
+  },
+  {
+    id: 'misty-forest',
+    label: 'Misty Forest',
+    uri: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1920&q=80',
+    previewColor: '#166534',
+  },
+];
 
 export const PRESET_CITIES: CityResult[] = [
   { name: 'San Francisco', country: 'United States', admin1: 'California', latitude: 37.7749, longitude: -122.4194 },

@@ -8,6 +8,7 @@ export const COLORS = {
   glassStrong: 'rgba(255, 255, 255, 0.11)',
   glassSubtle: 'rgba(255, 255, 255, 0.035)',
   glassDark: 'rgba(10, 14, 22, 0.86)',
+  bannerGlass: 'rgba(10, 14, 22, 0.58)',
   border: 'rgba(255, 255, 255, 0.10)',
   borderSubtle: 'rgba(255, 255, 255, 0.06)',
   borderFocus: '#F8FAFC',
@@ -34,8 +35,8 @@ export const SPACING = {
   lg: 24,
   xl: 32,
   xxl: 44,
-  screenX: 44,
-  screenY: 28,
+  screenX: 36,
+  screenY: 14,
 } as const;
 
 export const RADIUS = {
@@ -48,15 +49,15 @@ export const RADIUS = {
 } as const;
 
 export const CARD_SIZES = {
-  favoriteWidth: 224,
-  favoriteHeight: 126,
-  installedWidth: 168,
-  installedHeight: 118,
+  favoriteWidth: 134,
+  favoriteHeight: 76,
+  installedWidth: 124,
+  installedHeight: 70,
 } as const;
 
 export const TYPOGRAPHY = {
-  clockSize: 48,
-  clockPeriodSize: 16,
+  clockSize: 56,
+  clockPeriodSize: 18,
   dateSize: 15,
   sectionTitle: 18,
   cardTitleFavorite: 15,
